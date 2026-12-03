@@ -1,0 +1,28 @@
+# Render Blueprint: HTTPS-сервис на Docker + бесплатный PostgreSQL.
+# APP_REVISION не задаётся здесь: приложение читает RENDER_GIT_COMMIT,
+# который Render подставляет для каждого деплоя.
+services:
+  - type: web
+    name: lab5-jwt-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: connectionString
+      - key: ACCESS_TOKEN_TTL
+        value: "15m"
+      - key: REFRESH_TOKEN_TTL
+        value: "168h"
+databases:
+  - name: lab5-jwt-postgres
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "17"
+    ipAllowList: []

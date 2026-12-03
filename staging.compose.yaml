@@ -1,0 +1,33 @@
+# Staging на время одного прогона CI: приложение (образ из CI) + PostgreSQL.
+services:
+  app:
+    image: lab5-auth:ci
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://staging:staging@postgres:5432/staging?sslmode=disable
+      JWT_SECRET: "${JWT_SECRET:?Generate a staging JWT secret}"
+      APP_REVISION: "${APP_REVISION:-local}"
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL: 168h
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
+      start_period: 5s
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: staging
+      POSTGRES_PASSWORD: staging
+      POSTGRES_DB: staging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U staging -d staging"]
+      interval: 3s
+      timeout: 3s
+      retries: 15

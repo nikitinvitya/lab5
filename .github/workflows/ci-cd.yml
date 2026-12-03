@@ -1,0 +1,119 @@
+name: Lab 5 CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      rollback_sha:
+        description: "Full SHA of a known-good release (leave empty for CI/CD)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab5-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Build, unit tests and staging
+    if: ${{ inputs.rollback_sha == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: staging.compose.yaml
+      APP_REVISION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build production and test images
+        run: |
+          docker build --target production -t lab5-auth:ci .
+          docker build --target test -t lab5-auth:tests .
+
+      - name: Run unit tests
+        run: docker run --rm lab5-auth:tests go test -count=1 ./...
+
+      - name: Check formatting and vet
+        run: |
+          docker run --rm lab5-auth:tests go vet ./...
+          unformatted="$(docker run --rm lab5-auth:tests gofmt -l .)"
+          test -z "$unformatted" || { echo "gofmt needed: $unformatted"; exit 1; }
+
+      - name: Generate staging configuration
+        run: |
+          jwt_secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt_secret"
+          echo "JWT_SECRET=$jwt_secret" >> "$GITHUB_ENV"
+
+      - name: Deploy staging with PostgreSQL
+        run: docker compose up -d --wait --wait-timeout 120
+
+      - name: Run integration tests
+        run: |
+          docker run --rm --network host \
+            -e STAGING_URL=http://127.0.0.1:8080 \
+            -e APP_REVISION="${{ github.sha }}" \
+            lab5-auth:tests go test -count=1 -v ./tests/integration/...
+
+      - name: Check staging metrics and resource usage
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/metrics
+          docker stats --no-stream $(docker compose ps -q)
+
+      - name: Show staging logs
+        if: ${{ failure() && env.JWT_SECRET != '' }}
+        run: docker compose logs --no-color
+
+      - name: Remove staging containers and volumes
+        if: ${{ always() && env.JWT_SECRET != '' }}
+        run: docker compose down --volumes
+
+  production:
+    name: Deploy and verify production
+    needs: ci
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PRODUCTION_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Promote tested SHA to Render and verify it
+        run: go run ./cmd/deploy
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+
+  rollback:
+    name: Roll back to a known-good revision
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.rollback_sha != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Redeploy known-good SHA and verify it
+        run: go run ./cmd/deploy
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          ROLLBACK_SHA: ${{ inputs.rollback_sha }}

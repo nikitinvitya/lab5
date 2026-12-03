@@ -1,0 +1,4 @@
+.env
+/server
+/deploy
+.DS_Store

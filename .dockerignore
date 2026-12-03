@@ -1,0 +1,7 @@
+.git
+.github
+docs
+*.md
+Task5.docx
+.env
+.DS_Store
