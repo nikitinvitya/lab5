@@ -135,3 +135,56 @@ curl http://localhost:8080/metrics
 | `GET` | `/api/test/admin` | access-токен + роль `admin` |
 | `POST` | `/api/auth/signup`, `/signin`, `/refresh`, `/logout` | публичный |
 | `POST` | `/api/auth/change-password` | access-токен |
+
+## Проверка удалённого сервера (production)
+
+Вместо `https://lab5-jwt-api.onrender.com` подставь адрес своего сервиса
+с Render (он же `PRODUCTION_URL`). Полный сценарий «пропинговать» сервак:
+
+```bash
+BASE=https://lab5-jwt-api.onrender.com
+
+# 1. Готовность и ревизия: ждём 200, {"status":"ok"} и X-App-Revision с SHA
+curl -i $BASE/health
+
+# 2. Bearer-guard без токена: ждём 401 {"error":"NO_TOKEN"}
+curl -i $BASE/api/test/user
+
+# 3. Счётчики запросов: auth_http_requests_total, duration, in_progress
+curl $BASE/metrics
+
+# 4. Регистрация и вход
+curl -X POST $BASE/api/auth/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ping-user","email":"ping@example.com","password":"ping-pass-1"}'
+
+TOKENS=$(curl -s -X POST $BASE/api/auth/signin \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ping-user","password":"ping-pass-1"}')
+echo "$TOKENS"
+
+# 5. Защищённый маршрут с access-токеном: ждём 200
+curl -i $BASE/api/test/user -H "Authorization: Bearer $(echo "$TOKENS" | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')"
+
+# 6. Роль: обычный юзер на админ-маршрут — ждём 403 FORBIDDEN
+curl -i $BASE/api/test/admin -H "Authorization: Bearer $(echo "$TOKENS" | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')"
+```
+
+Одна команда «всё сразу» (статусы всех проверок по порядку):
+
+```bash
+BASE=https://lab5-jwt-api.onrender.com
+for path in /health /api/test/user /metrics; do
+  printf '%-18s -> %s\n' "$path" "$(curl -s -o /dev/null -w '%{http_code}' $BASE$path)"
+done
+```
+
+Ожидаемые коды: `/health` → **200**, `/api/test/user` без токена → **401**,
+`/metrics` → **200**.
+
+Примечания:
+- бесплатный Render просыпается ~30–60 секунд после простоя — первый запрос
+  может вернуть 502/503, повтори его через минуту;
+- `X-App-Revision` должен совпадать с SHA из лога шага
+  *Deploy and verify production* — так проверяется, что задеплоен именно
+  тестируемый коммит.
