@@ -1,5 +1,3 @@
-// Package integration проверяет уже поднятый staging: контейнеры приложения
-// и PostgreSQL из staging.compose.yaml. Тесты пропускаются без STAGING_URL.
 package integration
 
 import (
@@ -49,8 +47,6 @@ func randomHex(t *testing.T, bytes int) string {
 	return hex.EncodeToString(buf)
 }
 
-// TestReleaseReady сверяет ревизию на /health, Bearer-защиту и /metrics —
-// тот же контракт, что проверяет deploy-скрипт в production.
 func TestReleaseReady(t *testing.T) {
 	origin := staging(t)
 	revision := os.Getenv("APP_REVISION")
@@ -62,7 +58,6 @@ func TestReleaseReady(t *testing.T) {
 	}
 }
 
-// TestJWTLifecycle прогоняет полный жизненный цикл JWT-сессии.
 func TestJWTLifecycle(t *testing.T) {
 	origin := staging(t)
 	username := "ci-" + randomHex(t, 6)
@@ -124,7 +119,6 @@ func TestJWTLifecycle(t *testing.T) {
 		Payload: map[string]any{"currentPassword": password, "newPassword": password + "-new"},
 	}, http.StatusOK)
 
-	// Смена пароля отзывает refresh-токены.
 	call(t, origin, http.MethodPost, "/api/auth/refresh", httpcheck.Options{
 		Payload: map[string]any{"refreshToken": rotatedRefresh},
 	}, http.StatusUnauthorized)
@@ -143,6 +137,5 @@ func TestJWTLifecycle(t *testing.T) {
 		Payload: map[string]any{"refreshToken": finalRefresh},
 	}, http.StatusUnauthorized)
 
-	// Access-токен живёт до истечения TTL даже после logout.
 	call(t, origin, http.MethodGet, "/api/test/user", httpcheck.Options{Token: finalAccess}, http.StatusOK)
 }
