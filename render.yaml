@@ -1,0 +1,54 @@
+# Blueprints Render: тестовое окружение (staging) и продакшн (production).
+# Деплой по этому файлу создаёт оба веб-сервиса и две раздельные PostgreSQL.
+# Auto-Deploy выключен: релиз запускает GitHub Actions после прохождения тестов.
+services:
+  - type: web
+    name: lab5-jwt-staging
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lab5-jwt-staging-postgres
+          property: connectionString
+
+  - type: web
+    name: lab5-jwt-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: connectionString
+
+databases:
+  - name: lab5-jwt-staging-postgres
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "17"
+    ipAllowList: []
+
+  - name: lab5-jwt-postgres
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "17"
+    ipAllowList: []
