@@ -31,8 +31,6 @@ services:
           property: password
       - key: PGDATABASE
         value: lab5_staging
-      - key: DATABASE_URL
-        value: postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE
 
   - type: web
     name: lab5-jwt-api
@@ -66,8 +64,6 @@ services:
           property: password
       - key: PGDATABASE
         value: lab5_prod
-      - key: DATABASE_URL
-        value: postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE
 
 databases:
   - name: lab5-jwt-postgres

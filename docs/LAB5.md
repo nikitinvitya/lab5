@@ -53,8 +53,8 @@ CREATE DATABASE lab5_staging;
 ```
 
 `render.yaml` подключает сервисы к ним через дискретные свойства
-`fromDatabase` (`host`, `port`, `user`, `password`) и подставляет имя базы
-в `DATABASE_URL` интерполяцией — строка подключения с паролем в Git не
+`fromDatabase` (`host`, `port`, `user`, `password`), а приложение само
+собирает из них `DATABASE_URL` — строка подключения с паролем в Git не
 попадает.
 
 Ключевые настройки каждого сервиса:
@@ -63,7 +63,7 @@ CREATE DATABASE lab5_staging;
 | --- | --- |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | Реквизиты инстанса из `fromDatabase` |
 | `PGDATABASE` | Имя логической базы: `lab5_staging` или `lab5_prod` |
-| `DATABASE_URL` | Собирается из `PG*`-переменных; пароль остаётся в Render |
+| `DATABASE_URL` | Не задаётся: приложение собирает его из `PG*`-переменных |
 | `JWT_SECRET` | Отдельный случайный ключ на каждый сервис (**Generate**) |
 | `PORT` | `8080` |
 | `RENDER_GIT_COMMIT` | Подставляется Render автоматически; приложение возвращает его как `X-App-Revision` |
