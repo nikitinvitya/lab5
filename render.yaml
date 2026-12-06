@@ -1,6 +1,3 @@
-# Blueprints Render: тестовое окружение (staging) и продакшн (production).
-# Деплой по этому файлу создаёт оба веб-сервиса и две раздельные PostgreSQL.
-# Auto-Deploy выключен: релиз запускает GitHub Actions после прохождения тестов.
 services:
   - type: web
     name: lab5-jwt-staging
@@ -16,10 +13,26 @@ services:
         value: "8080"
       - key: JWT_SECRET
         generateValue: true
-      - key: DATABASE_URL
+      - key: PGHOST
         fromDatabase:
-          name: lab5-jwt-staging-postgres
-          property: connectionString
+          name: lab5-jwt-postgres
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: port
+      - key: PGUSER
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: user
+      - key: PGPASSWORD
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: password
+      - key: PGDATABASE
+        value: lab5_staging
+      - key: DATABASE_URL
+        value: postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE
 
   - type: web
     name: lab5-jwt-api
@@ -35,20 +48,32 @@ services:
         value: "8080"
       - key: JWT_SECRET
         generateValue: true
-      - key: DATABASE_URL
+      - key: PGHOST
         fromDatabase:
           name: lab5-jwt-postgres
-          property: connectionString
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: port
+      - key: PGUSER
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: user
+      - key: PGPASSWORD
+        fromDatabase:
+          name: lab5-jwt-postgres
+          property: password
+      - key: PGDATABASE
+        value: lab5_prod
+      - key: DATABASE_URL
+        value: postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE
 
 databases:
-  - name: lab5-jwt-staging-postgres
-    region: frankfurt
-    plan: free
-    postgresMajorVersion: "17"
-    ipAllowList: []
-
   - name: lab5-jwt-postgres
     region: frankfurt
     plan: free
     postgresMajorVersion: "17"
-    ipAllowList: []
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: everywhere

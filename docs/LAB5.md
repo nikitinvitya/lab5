@@ -30,7 +30,7 @@ Push в другие ветки и pull request выполняют только 
    Render прочитает `render.yaml` и создаст:
    - веб-сервис `lab5-jwt-staging` (тестовое окружение),
    - веб-сервис `lab5-jwt-api` (продакшн),
-   - две независимые PostgreSQL: `lab5-jwt-staging-postgres` и `lab5-jwt-postgres`.
+   - PostgreSQL-инстанс `lab5-jwt-postgres`.
 3. Оба веб-сервиса должны использовать **Docker**, регион **Frankfurt**,
    тариф **Free** и **Health Check Path** `/health`.
 4. В **Settings → Deploy** у обоих сервисов выключите **Auto-Deploy**:
@@ -38,11 +38,32 @@ Push в другие ветки и pull request выполняют только 
 5. У каждого сервиса создайте **Settings → Deploy → Deploy Hook** и скопируйте
    секретную ссылку: одна для staging, другая для production.
 
+### Логические базы на одном инстансе
+
+Бесплатный тариф Render разрешает **только одну активную PostgreSQL-базу на
+workspace** ([документация](https://render.com/docs/free)), поэтому staging и
+production живут на одном инстансе `lab5-jwt-postgres`, но в **разных
+логических базах** — данные окружений не пересекаются.
+
+Создайте обе базы один раз через **Connect → PSQL Command**:
+
+```sql
+CREATE DATABASE lab5_prod;
+CREATE DATABASE lab5_staging;
+```
+
+`render.yaml` подключает сервисы к ним через дискретные свойства
+`fromDatabase` (`host`, `port`, `user`, `password`) и подставляет имя базы
+в `DATABASE_URL` интерполяцией — строка подключения с паролем в Git не
+попадает.
+
 Ключевые настройки каждого сервиса:
 
 | Переменная | Назначение |
 | --- | --- |
-| `DATABASE_URL` | Строка подключения к соответствующей базе (из `fromDatabase`) |
+| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | Реквизиты инстанса из `fromDatabase` |
+| `PGDATABASE` | Имя логической базы: `lab5_staging` или `lab5_prod` |
+| `DATABASE_URL` | Собирается из `PG*`-переменных; пароль остаётся в Render |
 | `JWT_SECRET` | Отдельный случайный ключ на каждый сервис (**Generate**) |
 | `PORT` | `8080` |
 | `RENDER_GIT_COMMIT` | Подставляется Render автоматически; приложение возвращает его как `X-App-Revision` |

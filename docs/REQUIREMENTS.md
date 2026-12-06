@@ -7,7 +7,7 @@
 | Требование | Реализация |
 |---|---|
 | Приложение с JWT-аутентификацией из предыдущей работы | `cmd/server`, `internal/token`, `internal/service`, `internal/middleware` — код `lab4` перенесён в `lab5` без изменения поведения |
-| База данных для хранения данных | PostgreSQL: локально и в тестах — `compose.yaml`/`staging.compose.yaml`, в облаке — `render.yaml` (`lab5-jwt-postgres`, `lab5-jwt-staging-postgres`) |
+| База данных для хранения данных | PostgreSQL: локально и в тестах — `compose.yaml`/`staging.compose.yaml`, в облаке — `render.yaml` (инстанс `lab5-jwt-postgres`, логические базы `lab5_prod` и `lab5_staging`) |
 | Сборка проекта | `Dockerfile` со стадиями `base` → `test` → `production`; CI собирает оба образа перед тестами |
 
 ## Тестирование

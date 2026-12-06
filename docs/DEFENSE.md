@@ -16,7 +16,9 @@ staging → интеграционные тесты → production. Развёр
 две раздельные базы PostgreSQL — для тестового окружения и продакшна».
 
 **Если попросят показать настройки.** В Render сервисы `lab5-jwt-staging` и
-`lab5-jwt-api`, базы `lab5-jwt-staging-postgres` и `lab5-jwt-postgres`.
+`lab5-jwt-api`, база `lab5-jwt-postgres` с двумя логическими базами
+`lab5_prod` (production) и `lab5_staging` (staging) — бесплатный тариф
+Render допускает одну активную базу на workspace.
 У обоих сервисов **Auto-Deploy → Off**, **Health Check Path** `/health`.
 В GitHub → Settings → Secrets and variables → Actions лежат `STAGING_URL`,
 `PRODUCTION_URL`, `RENDER_STAGING_DEPLOY_HOOK`, `RENDER_DEPLOY_HOOK`.
