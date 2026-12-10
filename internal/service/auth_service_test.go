@@ -323,7 +323,7 @@ func TestLogoutDeletesRefreshHash(t *testing.T) {
 	mustSignup(t, svc, "alice")
 
 	resp, err := svc.Signin(context.Background(), &models.SigninRequest{
-		Username: "alice", Password: "Correct-password-123!",
+		Username: "ice", Password: "Correct-password-123!",
 	})
 	if err != nil {
 		t.Fatalf("Signin: %v", err)
