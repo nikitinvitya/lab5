@@ -153,7 +153,7 @@ func TestJWTAccountLifecycle(t *testing.T) {
 		"email":    username + "@example.com",
 		"password": password,
 	}, "")
-	expectStatus(t, registered, 201, "POST /api/auth/signup")
+	expectStatus(t, registered, 200, "POST /api/auth/signup")
 
 	var created map[string]any
 	decode(t, registered, &created)

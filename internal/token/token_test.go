@@ -52,7 +52,7 @@ func TestGenerateAccessProducesValidHS256JWT(t *testing.T) {
 	if claims.Type != TokenTypeAccess {
 		t.Errorf("type = %q, want access", claims.Type)
 	}
-	if got := claims.Subject; got != "2" {
+	if got := claims.Subject; got != "42" {
 		t.Errorf("sub = %q, want 42", got)
 	}
 	if len(claims.Roles) != 2 || claims.Roles[0] != "user" || claims.Roles[1] != "admin" {
