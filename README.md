@@ -178,3 +178,65 @@ curl -i http://localhost:8080/api/auth/refresh \
 - [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) — соответствие заданию
 - [docs/VALIDATION.md](docs/VALIDATION.md) — что проверено и как повторить
 - [docs/DEFENSE.md](docs/DEFENSE.md) — порядок демонстрации на защите
+
+```
+
+BASE="https://lab5-jwt-api.onrender.com"   # для стейджа: https://lab5-jwt-staging-slbo.onrender.com
+
+# ── 1. РЕГИСТРАЦИЯ ──────────────────────────────────────────────
+curl -si -X POST "$BASE/api/auth/signup" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"server_check","email":"server_check@example.com","password":"Passw0rd!"}'
+# ожидаем: HTTP/1.1 201 Created и {"message":"User registered successfully!"}
+
+# ── 2. ВХОД ─────────────────────────────────────────────────────
+LOGIN=$(curl -s -X POST "$BASE/api/auth/signin" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"server_check","password":"Passw0rd!"}')
+echo "$LOGIN"
+# ожидаем: {"id":...,"username":"server_check","accessToken":"eyJ...","refreshToken":"..."}
+
+ACCESS=$(echo "$LOGIN" | python3 -c 'import sys,json;print(json.load(sys.stdin)["accessToken"])')
+REFRESH=$(echo "$LOGIN" | python3 -c 'import sys,json;print(json.load(sys.stdin)["refreshToken"])')
+echo "ACCESS=${ACCESS:0:40}..."
+
+# неверный пароль
+curl -s -X POST "$BASE/api/auth/signin" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"server_check","password":"wrong"}'
+# ожидаем: 401 {"error":"INVALID_CREDENTIALS",...}
+
+# ── 3. ДОСТУП ЗАЩИЩЁННОГО ЭНДПОИНТА ─────────────────────────────
+curl -si "$BASE/api/test/user" -H "Authorization: Bearer $ACCESS"
+# ожидаем: 200 {"message":"Test User lab5.","username":"server_check"}
+
+curl -s "$BASE/api/test/user"                    # без токена → 401 NO_TOKEN
+curl -s "$BASE/api/test/user" -H "Authorization: Bearer bad.token"  # → 401 TOKEN_INVALID
+
+# ── 4. ОБНОВЛЕНИЕ ТОКЕНА ────────────────────────────────────────
+REFRESH_RESP=$(curl -s -X POST "$BASE/api/auth/refresh" \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH\"}")
+echo "$REFRESH_RESP"
+ACCESS=$(echo "$REFRESH_RESP" | python3 -c 'import sys,json;print(json.load(sys.stdin)["accessToken"])')
+REFRESH=$(echo "$REFRESH_RESP" | python3 -c 'import sys,json;print(json.load(sys.stdin)["refreshToken"])')
+
+# повторное использование старого refresh → должен быть отклонён (ротация)
+curl -s -X POST "$BASE/api/auth/refresh" \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH\"}"   # подставь СТАРЫЙ токен → 401 INVALID_REFRESH_TOKEN
+
+# ── 5. ВЫХОД (logout инвалидирует refresh) ──────────────────────
+curl -si -X POST "$BASE/api/auth/logout" \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH\"}"
+# ожидаем: 200 {"message":"Logged out successfully!"}
+
+curl -s -X POST "$BASE/api/auth/refresh" \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH\"}"
+# ожидаем: 401 {"error":"INVALID_REFRESH_TOKEN",...} — токен уже отозван
+
+curl -s "$BASE/health"; echo
+curl -s "$BASE/metrics" | grep -E 'status_group|uptime'
+```
